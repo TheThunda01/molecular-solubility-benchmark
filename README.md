@@ -1,8 +1,8 @@
 # Molecular solubility benchmark
 
-**How much does a chemical-property model's evaluation change when related structures are kept together?**
+**How much does a solubility model’s score change when related structures stay together?** The random forest’s root mean squared error (RMSE) rose from **0.694 to 0.934** in log₁₀ molar-solubility units when the grouping rule changed. The two test sets share only **47 of 226 records** each, so the grouping rule and the test records change together.
 
-This retrospective benchmark compares solubility models under two ways of partitioning the data. Its split audit records which observations train and test each model so readers can inspect and reuse the evaluation plan.
+[Compare all three models](#example-results) · [Inspect the split audit](audit/report.md) · [Run the benchmark](#quick-start)
 
 ## Why this project
 
@@ -57,11 +57,11 @@ All three models had higher RMSE under the scaffold-grouped partition. Lower RMS
 | Identity-grouped random | 2.088 | 0.911 | 0.694 |
 | Scaffold-grouped | 2.266 | 1.250 | 0.934 |
 
-Errors are in **log10 molar-solubility units**. Both partitions contain 902 training and 226 test records. Their test sets differ, so the gap combines structural separation and test-set composition; it is not a controlled causal estimate of scaffold overlap.
+Errors are in **log10 molar-solubility units**. Both partitions contain 902 training and 226 test records. The two test sets overlap only partly, so the comparison cannot isolate the effect of scaffold overlap.
 
-![Model error comparison](results/model_errors.png)
+![All three models have higher error on the scaffold split. Each test set has 226 records and only 47 appear in both.](docs/figures/test-set-errors.svg)
 
-**Figure 1. Errors under the two fixed partition rules.** Each RMSE summarizes its own test set; the partition comparison is descriptive because those sets differ.
+**Figure 1. Errors under the two fixed partition rules.** The [figure builder](scripts/build_error_figure.py) reads the [saved scores](results/metrics.csv) and counts shared source rows in the [split assignments](audit/assignments.csv). Run `python scripts/build_error_figure.py` to redraw it without refitting the models. The [original chart](results/model_errors.png) remains in the archived analysis.
 
 The audit exports **2,256 assignment rows**, one per source record under each strategy. Canonical-identity overlap across train/test is zero under both rules. Scaffold overlap is zero under the scaffold rule; the random rule reports its overlap. These checks describe the supplied group definitions, not every possible chemical relationship.
 
