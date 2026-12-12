@@ -21,11 +21,15 @@ Both happen to contain 902 training and 226 test rows. The scaffold training sid
 
 ## Training-only model selection
 
+The [outer split manifest](../results/split_manifest.json) identifies the records held back for testing. Model selection partitions the remaining records again. The [split audit](../audit/assignments.csv) identifies which training records formed each validation set. A match on the outer rows alone cannot establish that those inner sets agree.
+
 The mean baseline uses only training labels. Ridge uses training-fitted standardization and alpha candidates 0.1, 1, 10, and 100. The forest uses 150 trees, seed 2026, minimum leaf sizes 1 or 3, and maximum feature fractions 0.7 or 1.0. These small grids are fixed, not expanded after test inspection.
 
-For this dataset, five-fold `GroupKFold` chooses parameters by mean fold root mean squared error (RMSE). For another input, the implementation uses the smaller of five and the number of training groups, requiring at least two groups. Inner grouping follows the outer question: identity groups for the random analysis, scaffold groups for the scaffold analysis. The ridge pipeline includes scaling.
+By default, `GroupKFold` assigns this dataset’s training groups to five validation folds. The search selects the configuration with the lowest mean fold root mean squared error (RMSE). For another input, the implementation uses the smaller of five and the number of training groups, requiring at least two groups. Inner grouping follows the outer question: identity groups for the random analysis, scaffold groups for the scaffold analysis. The ridge pipeline includes scaling.
 
 Fold sizes can differ, especially for the acyclic scaffold group. Mean fold RMSE weights folds equally, not individual observations. After parameter selection, the analysis refits each model family on all training records and evaluates it once on its fixed test partition. It reports both families without refitting a test-selected winner.
+
+With `--recorded-folds`, the analysis reconstructs the validation sets from the pinned audit after checking row identities, group separation, outer assignments and fold hashes. It recomputes the search scores using training data. Each run records its fold source and the validation row fingerprints in `inner_folds.json`. See the [platform comparison](verification.md#platform-comparison) for a case where the two assignments led to different choices.
 
 ## Metrics and distance diagnostics
 
@@ -43,7 +47,7 @@ Only one outer partition per strategy is evaluated. The model results have no co
 
 ## Split-audit export
 
-`python -m solubility_benchmark.audit` reuses the input reader, outer split functions, and training-fold function. It reconstructs assignments without fitting models or using target values to choose partitions. The input reader still validates finite targets because the audit accepts the same benchmark table. The default run checks the existing `results/split_manifest.json`; `--without-reference` explicitly records that no reference was checked.
+`python -m solubility_benchmark.audit` reuses the input reader, outer split functions, and training-fold function. It reconstructs assignments without fitting models or using target values to choose partitions. The input reader still validates finite targets because the audit accepts the same benchmark table. The default audit checks outer membership against `results/split_manifest.json` and exports the freshly generated inner folds. With `--without-reference`, the audit records that no reference was checked.
 
 The CSV contains one row per input record and split strategy. `source_row_index` is zero-based; `source_data_row` counts data records from one, excluding the header, and is not a physical line number. Each training row receives exactly one zero-based inner validation-fold number. Outer test rows have a blank fold. Canonical-identity and scaffold hashes support joins and overlap checks, but are not anonymization or proof of chemical novelty.
 
