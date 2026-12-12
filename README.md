@@ -16,7 +16,7 @@ The [data notes](docs/data-provenance.md) distinguish the 1,128 records used her
 - Keeps repeated canonical structures together in both outer partitions and training-only cross-validation.
 - Reports root mean squared error (RMSE), mean absolute error (MAE), the coefficient of determination (R²), structural similarity, and distance-binned errors with group counts.
 - Records data provenance, source hashes, software versions, and fixed split fingerprints.
-- Audits row-level outer roles and inner validation folds against the recorded reference, offline, without fitting a model or exporting target values.
+- Checks outer train/test membership against the split manifest and exports inner validation rows without fitting a model. The recorded folds can be replayed during a new search.
 - Exports **frozen held-out predictions** and verifies their row identities, observed values, and six reconstructed metric rows independently of model fitting.
 - Provides an optional Plotly inspector that traces frozen prediction errors to source rows, with a split/model selector and common-axis static panels.
 
@@ -40,17 +40,25 @@ python -m solubility_benchmark.audit --output reproduced-results/audit
 python -m solubility_benchmark.predictions verify examples/heldout-predictions
 ```
 
-The attributed two-column data subset is included, so these commands work offline after installation. The analysis and audit write separate directories under `reproduced-results/`, preserving the recorded `results/` and `audit/`. The audit compares assignments with the original `results/split_manifest.json`; it does not compare model scores.
+The two-column subset is included, so these commands work offline after installation. The analysis and audit now default to separate directories under `reproduced-results/`. The [split manifest](results/split_manifest.json) identifies the outer training and test rows. The [recorded assignments](audit/assignments.csv) also identify the inner folds used for model selection.
 
 To create a fresh prediction bundle, run `python -m solubility_benchmark.predictions export --output predictions-001`, then verify it with `python -m solubility_benchmark.predictions verify predictions-001`. The destination must not exist. Export refits the recorded configurations on their training partitions; verification does not fit anything. Neither command replaces the recorded results.
 
-The optional `python scripts/rebuild_dataset.py` downloads and verifies the original pinned sources before recreating the subset. For a full numerical reproduction check that leaves the recorded results in place, run `python scripts/check_reproduction.py`.
+The optional `python scripts/rebuild_dataset.py` downloads and verifies the pinned sources before recreating the subset.
 
 ### Check the archive separately from a fresh fit
 
 Run `python -m solubility_benchmark.predictions verify examples/heldout-predictions` to check the 1,356 saved predictions against all six archived metric rows. This calculation requires no model fitting.
 
-The [Linux and Windows checks](https://github.com/TheThunda01/molecular-solubility-benchmark/actions/runs/48865161821) passed. An Apple Silicon rerun reproduced the outer split but differed on three of the six model and partition pairs, including a different ridge setting. The [verification record](docs/verification.md#platform-comparison) gives the measured differences. The scores below come from the [archive](results/metrics.csv).
+Choose a fresh fit based on the question. All three commands use temporary output and the same numerical tolerances.
+
+| Question | Command |
+| --- | --- |
+| Do the settings and test scores match with regenerated folds, and does the full recorded search pass? | `python scripts/check_reproduction.py` |
+| Does this installation also regenerate every validation set exactly? | `python scripts/check_reproduction.py --require-regenerated-folds` |
+| Can it reproduce the original search with the validation rows held fixed? | `python scripts/check_reproduction.py --recorded-folds` |
+
+The [original score checks](https://github.com/TheThunda01/molecular-solubility-benchmark/actions/runs/48929847281) passed on Linux and Windows. One [Windows rerun](https://github.com/TheThunda01/molecular-solubility-benchmark/actions/runs/48938119086/job/150516280322) still assigned different validation rows. The default check reports this separately. Use the strict command above to require an exact match on regenerated folds. On Apple Silicon, the default install differed on three of six test results. With the [tested compiler setting](https://github.com/TheThunda01/TheThunda01/blob/main/MAINTENANCE.md#reproducing-the-archived-model-results) and the recorded folds, all 16 training candidates and all six test rows matched. The [verification record](docs/verification.md#platform-comparison) separates the two effects. The scores below come from the [archive](results/metrics.csv).
 
 ## Example results
 

@@ -37,14 +37,16 @@ The separate `solubility_benchmark.predictions export --output NEW_DIRECTORY` co
 
 ## Worked use case
 
-Suppose a collaborator wants to use the same benchmark partitions in a separate notebook. First reproduce the recorded analysis, then export the audit:
+A collaborator who wants the same validation rows as the archived study can use the original [assignment file](../audit/assignments.csv). Run the following commands to check the recorded design and write a new analysis.
 
 ```sh
-python scripts/check_reproduction.py
-python -m solubility_benchmark.audit --output reproduced-results/audit
+python scripts/check_reproduction.py --recorded-folds
+python -m solubility_benchmark --recorded-folds --output reproduced-results/analysis
 ```
 
-For the bundled input, the audit has **2,256 assignment rows**: 1,128 records under each of two strategies. Each strategy has 902 training and 226 test records. This example writes `reproduced-results/audit/`; the file names and contract above are unchanged. The recorded reference must match before outputs are replaced. The collaborator can join `source_data_row` to the same ordered input table and preserve the exported folds.
+The [recorded audit](../audit/audit.json) covers 2,256 assignments across two strategies. Each has 902 training and 226 test rows. Join on split name and row index in the original input order. The recorded analysis uses the same validation rows for each candidate in a search. Inspect `inner_folds.json` in the new output directory for the fold source and row hashes.
+
+To test whether a new environment independently regenerates the same folds, use `python scripts/check_reproduction.py --require-regenerated-folds`. With no flag, a change in regenerated membership is reported separately. Both the regenerated scores and the full recorded replay must still pass. Run `python -m solubility_benchmark.audit` to inspect the new assignments in `reproduced-results/audit/`. The audit verifies the outer reference and checks internal grouping. Fresh validation sets can still differ from the originals, even with the same counts. The [platform comparison](verification.md#platform-comparison) shows how to interpret a difference.
 
 For a separate exploratory input, keep its outputs separate:
 

@@ -1,9 +1,12 @@
 """Regression checks for the diagnostics, separate from estimator refits."""
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
+import io
 import json
 import unittest
+from unittest.mock import patch
 
-from scripts.check_reproduction import ROOT, compare_metrics
+from scripts.check_reproduction import ROOT, compare_metrics, main
 
 
 class ComparisonTests(unittest.TestCase):
@@ -29,3 +32,37 @@ class ComparisonTests(unittest.TestCase):
             compare_metrics(self.saved[:-1], self.saved)
         with self.assertRaisesRegex(ValueError, "identity"):
             compare_metrics(self.saved[::-1], self.saved)
+
+
+class ReplayCommandTests(unittest.TestCase):
+    def run_command(self, runs, *args):
+        with patch("scripts.check_reproduction.check_run", side_effect=runs) as check:
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+                main(list(args))
+        return [call.args[0] for call in check.call_args_list], out.getvalue(), err.getvalue()
+
+    def test_windows_case_reports_regenerated_folds_and_requires_archived_replay(self):
+        runs = [([], ["random: 5/5 changed"]), ([], [])]
+        calls, stdout, stderr = self.run_command(runs)
+        self.assertEqual(calls, [False, True])
+        self.assertIn("Regenerated fold mismatch", stderr)
+        self.assertNotIn("Regenerated validation folds match", stdout)
+        self.assertIn("All 16 training candidates", stdout)
+        with self.assertRaisesRegex(SystemExit, "5/5 changed"):
+            self.run_command(runs, "--require-regenerated-folds")
+
+    def test_both_numerical_comparisons_and_recorded_membership_are_required(self):
+        for runs in [
+            [(["changed parameter"], []), ([], [])],
+            [([], []), (["changed candidate"], [])],
+            [([], ["fold drift"]), ([], ["recorded drift"])],
+        ]:
+            with self.subTest(runs=runs), self.assertRaisesRegex(SystemExit, "Reproduction failed"):
+                self.run_command(runs)
+
+    def test_explicit_replay_never_relabels_a_native_fit(self):
+        calls, stdout, stderr = self.run_command([([], [])], "--recorded-folds")
+        self.assertEqual(calls, [True])
+        self.assertNotIn("Regenerated", stdout + stderr)
+        with self.assertRaisesRegex(SystemExit, "recorded drift"):
+            self.run_command([([], ["recorded drift"])], "--recorded-folds")

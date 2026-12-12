@@ -164,7 +164,7 @@ def audit_dataset(data_path, output_dir, reference_path=ROOT / "results/split_ma
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data/delaney_subset.csv")
-    parser.add_argument("--output", type=Path, default=ROOT / "audit")
+    parser.add_argument("--output", type=Path, default=ROOT / "reproduced-results/audit")
     reference = parser.add_mutually_exclusive_group()
     reference.add_argument("--reference", type=Path, help="Recorded split_manifest.json; defaults to results/split_manifest.json")
     reference.add_argument("--without-reference", action="store_true", help="Explicitly export a new dataset's split plan without a baseline comparison")
