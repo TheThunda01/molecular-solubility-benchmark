@@ -6,11 +6,9 @@
 
 ## Why this project
 
-A prediction score depends on which compounds train and test the model. This project uses 1,128 public measured-solubility records to compare a mean baseline, ridge regression, and a random forest. It contrasts an identity-grouped random split with a scaffold-grouped split, then examines held-out errors by distance from training descriptors.
+A prediction score depends on which compounds train and test the model. This project uses [1,128 records from DeepChem’s processed Delaney table](docs/data-provenance.md) to compare a mean baseline, ridge regression, and a random forest. It contrasts an identity-grouped random split with a scaffold-grouped split, then examines held-out errors by distance from training descriptors.
 
-The goal is to understand evaluation choices, not to design molecules or support clinical decisions. Start with the [project context](docs/project-context.md) or the [chemistry and concepts](docs/biology-and-concepts.md).
-
-In [From biological measurements to better experiments](https://github.com/TheThunda01/TheThunda01/blob/main/PROJECT_GUIDE.md), this is a supporting study of fair model evaluation. It asks how the comparison changes when related compounds stay together, helping readers examine what a prediction score can support.
+The [data notes](docs/data-provenance.md) distinguish the 1,128 records used here from the 1,144 rows in the [supporting table](https://doi.org/10.1021/ci034243x.s001) for [Delaney’s paper](https://doi.org/10.1021/ci034243x). The [chemistry guide](docs/biology-and-concepts.md) explains which structural features the comparison uses.
 
 ## What it does
 
@@ -48,6 +46,12 @@ To create a fresh prediction bundle, run `python -m solubility_benchmark.predict
 
 The optional `python scripts/rebuild_dataset.py` downloads and verifies the original pinned sources before recreating the subset. For a full numerical reproduction check that leaves the recorded results in place, run `python scripts/check_reproduction.py`.
 
+### Check the archive separately from a fresh fit
+
+Run `python -m solubility_benchmark.predictions verify examples/heldout-predictions` to check the 1,356 saved predictions against all six archived metric rows. This calculation requires no model fitting.
+
+The [Linux and Windows checks](https://github.com/TheThunda01/molecular-solubility-benchmark/actions/runs/48865161821) passed. An Apple Silicon rerun reproduced the outer split but differed on three of the six model and partition pairs, including a different ridge setting. The [verification record](docs/verification.md#platform-comparison) gives the measured differences. The scores below come from the [archive](results/metrics.csv).
+
 ## Example results
 
 All three models had higher RMSE under the scaffold-grouped partition. Lower RMSE indicates smaller prediction errors.
@@ -57,7 +61,7 @@ All three models had higher RMSE under the scaffold-grouped partition. Lower RMS
 | Identity-grouped random | 2.088 | 0.911 | 0.694 |
 | Scaffold-grouped | 2.266 | 1.250 | 0.934 |
 
-Errors are in **log10 molar-solubility units**. Both partitions contain 902 training and 226 test records. The two test sets overlap only partly, so the comparison cannot isolate the effect of scaffold overlap.
+Errors are in **log₁₀ molar-solubility units**. Both partitions contain 902 training and 226 test records. The two test sets overlap only partly, so the comparison cannot isolate the effect of scaffold overlap.
 
 ![All three models have higher error on the scaffold split. Each test set has 226 records and only 47 appear in both.](docs/figures/test-set-errors.svg)
 
@@ -69,9 +73,11 @@ The [prediction example](examples/heldout-predictions/README.md) contains **1,35
 
 ![Frozen residuals for the three models under both split rules on common axes](docs/figures/frozen-residuals.png)
 
-**Figure 2. Inspect the sign and spread of individual errors.** Residuals are predicted minus observed log10 molar solubility. Every panel has 226 test records, and the combined display contains 405 distinct source records; records repeat across models and partly across splits. The [Plotly inspection guide](docs/prediction-inspection.md) explains the interactive source-row view and reproduces the [vector figure](docs/figures/frozen-residuals.svg) from the verified frozen predictions without fitting models. This diagnostic does not provide a new blind evaluation or confidence interval.
+**Figure 2. Inspect the sign and spread of individual errors.** Residuals are predicted minus observed log₁₀ molar solubility. Every panel has 226 test records, and the combined display contains 405 distinct source records; records repeat across models and partly across splits. The [Plotly inspection guide](docs/prediction-inspection.md) explains the interactive source-row view and reproduces the [vector figure](docs/figures/frozen-residuals.svg) from the verified frozen predictions without fitting models. This diagnostic does not provide a new blind evaluation or confidence interval.
 
 See the [generated analysis](results/report.md), [structural similarity](results/structural_similarity.csv), and [distance/error summaries](results/distance_error_bins.csv). Different scaffold keys can still represent similar chemistry; distance bins are diagnostics, not calibrated reliability limits.
+
+The [offline error viewer](docs/prediction-inspection.md) lets you move between source rows with a keyboard or pick a point on a chart. Each view uses the same axes.
 
 ## Practical use and limitations
 

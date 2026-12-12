@@ -57,10 +57,11 @@ class MetricTests(unittest.TestCase):
             predict_split(X_train, y_train, X_test, invalid)
 
 
-class BundleTests(unittest.TestCase):
+class FreshExportTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temporary.cleanup)
         cls.bundle = Path(cls.temporary.name) / "bundle"
         with patch("sklearn.model_selection.GridSearchCV.fit", side_effect=AssertionError("no search")), \
              patch("solubility_benchmark.analysis.tune", side_effect=AssertionError("no tuning")), \
@@ -71,9 +72,52 @@ class BundleTests(unittest.TestCase):
         with (cls.bundle / "predictions.csv").open(newline="") as handle:
             cls.rows = list(csv.DictReader(handle))
 
+    def test_fresh_export_membership_truth_and_independent_metrics(self):
+        self.assertEqual(self.result, {"prediction_rows": 1356, "metric_rows": 6, "baseline_match": True})
+        self.assertEqual(len(self.rows), 1356)
+        self.assertTrue(all(row["partition"] == "test" for row in self.rows))
+        self.assertEqual(len({(row["split"], row["model"], row["source_row_index"]) for row in self.rows}), 1356)
+        self.assertEqual(len(checked_metrics(self.rows, self.context)), 6)
+        for row in self.rows:
+            self.assertEqual(float(row["observed_log10_mol_l"]), self.context["targets"][int(row["source_row_index"])])
+        self.assertEqual(verify_bundle(self.bundle), self.result)
+
+    def test_export_passes_only_training_labels_to_each_fit(self):
+        dataset = load_dataset(ROOT / "data/delaney_subset.csv")
+        self.assertEqual(len(self.fit_calls), 2)
+        for split_name, call in zip(("random", "scaffold"), self.fit_calls):
+            train, test = make_split(dataset, split_name)
+            X_train, y_train, X_test, selected = call.args
+            np.testing.assert_array_equal(X_train, dataset.X[train])
+            np.testing.assert_array_equal(y_train, dataset.y[train])
+            np.testing.assert_array_equal(X_test, dataset.X[test])
+            self.assertEqual(selected, self.context["analysis"]["selected_hyperparameters"][split_name])
+
+    def test_exports_deterministic_and_existing_paths_protected(self):
+        before = {name: (ROOT / name).read_bytes() for name in SOURCE_FILES}
+        with tempfile.TemporaryDirectory() as temp:
+            other = Path(temp) / "other"
+            export_bundle(other)
+            self.assertEqual({p.name: p.read_bytes() for p in self.bundle.iterdir()},
+                             {p.name: p.read_bytes() for p in other.iterdir()})
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                export_bundle(other)
+        for name, content in before.items():
+            self.assertEqual((ROOT / name).read_bytes(), content)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            export_bundle(ROOT / "results/new_predictions")
+
+
+class BundleTests(unittest.TestCase):
+    """Check the distributed predictions even when a platform cannot reproduce a refit."""
+
     @classmethod
-    def tearDownClass(cls):
-        cls.temporary.cleanup()
+    def setUpClass(cls):
+        cls.bundle = ROOT / "examples/heldout-predictions"
+        cls.result = {"prediction_rows": 1356, "metric_rows": 6, "baseline_match": True}
+        cls.context = read_context(ROOT)
+        with (cls.bundle / "predictions.csv").open(newline="", encoding="utf-8") as handle:
+            cls.rows = list(csv.DictReader(handle))
 
     def clone_bundle(self, root):
         return Path(shutil.copytree(self.bundle, Path(root) / "copy"))
@@ -105,17 +149,6 @@ class BundleTests(unittest.TestCase):
              patch("solubility_benchmark.analysis.regression_metrics", side_effect=AssertionError("independent metrics")), \
              patch("sklearn.metrics.mean_squared_error", side_effect=AssertionError("plain arithmetic")):
             self.assertEqual(verify_bundle(self.bundle), self.result)
-
-    def test_export_passes_only_training_labels_to_each_fit(self):
-        dataset = load_dataset(ROOT / "data/delaney_subset.csv")
-        self.assertEqual(len(self.fit_calls), 2)
-        for split_name, call in zip(("random", "scaffold"), self.fit_calls):
-            train, test = make_split(dataset, split_name)
-            X_train, y_train, X_test, selected = call.args
-            np.testing.assert_array_equal(X_train, dataset.X[train])
-            np.testing.assert_array_equal(y_train, dataset.y[train])
-            np.testing.assert_array_equal(X_test, dataset.X[test])
-            self.assertEqual(selected, self.context["analysis"]["selected_hyperparameters"][split_name])
 
     def test_duplicate_missing_and_unknown_keys_fail(self):
         variants = [(self.rows + [self.rows[0]], "Repeated"),
@@ -184,20 +217,6 @@ class BundleTests(unittest.TestCase):
             path.write_text('{"schema_version": 1,' + path.read_text()[1:])
             with self.assertRaisesRegex(ValueError, "Duplicate JSON key"):
                 verify_bundle(bundle)
-
-    def test_exports_deterministic_and_existing_paths_protected(self):
-        before = {name: (ROOT / name).read_bytes() for name in SOURCE_FILES}
-        with tempfile.TemporaryDirectory() as temp:
-            other = Path(temp) / "other"
-            export_bundle(other)
-            self.assertEqual({p.name: p.read_bytes() for p in self.bundle.iterdir()},
-                             {p.name: p.read_bytes() for p in other.iterdir()})
-            with self.assertRaisesRegex(ValueError, "already exists"):
-                export_bundle(other)
-        for name, content in before.items():
-            self.assertEqual((ROOT / name).read_bytes(), content)
-        with self.assertRaisesRegex(ValueError, "outside"):
-            export_bundle(ROOT / "results/new_predictions")
 
     def test_broken_symlink_destination_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:

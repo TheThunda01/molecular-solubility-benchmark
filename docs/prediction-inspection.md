@@ -13,7 +13,7 @@ python -m solubility_benchmark.inspection --output reproduced-results/inspection
 
 The default bundle is `examples/heldout-predictions`. `--bundle PATH` selects another bundle that must satisfy the same pinned-source membership and metric checks. The output directory must be new; existing paths, symlink paths, and destinations inside the recorded inputs/examples are refused.
 
-Open `residuals.html` locally. Its Plotly JavaScript and data are embedded, so it needs no network requests to load its plots. Select one of the six split/model combinations and hover a point to see its one-based source data row, observed value, prediction, and signed error. Row numbering excludes the CSV header. A row identifier is not a compound name or an independent experimental replicate identifier.
+Open `residuals.html` locally. Its Plotly JavaScript and data are embedded, so it needs no network requests to load its plots. Select the partition and model, then choose a **Source data row** or select a point. The readout shows the observed value, prediction and signed error to four decimals. Switching models retains the row if it is present. Changing the partition can change row membership. Use **Previous row** and **Next row** for keyboard navigation. The CSV preserves full precision. Row numbering excludes the CSV header. A row identifier is not a compound name or an independent experimental replicate identifier.
 
 `residuals.csv` exposes the same 1,356 rows with the added signed-error column. `receipt.json` records source hashes, file hashes, Plotly version, row counts, and the verified original metric match. To also generate the six-panel PNG and editable SVG, use:
 

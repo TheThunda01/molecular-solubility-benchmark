@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Held-out solubility errors</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f6f8f9; color: #19384a; font: 1rem/1.55 system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 1rem clamp(1rem, 4vw, 2.5rem) 2rem; }
+  h1, h2 { line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.7rem); margin: .45rem 0 1rem; }
+  h2 { font-size: 1.35rem; }
+  p { max-width: 82ch; margin: .75rem 0; }
+  header { border-top: .4rem solid #19635d; padding-top: 1rem; }
+  header > strong { color: #19635d; font-size: .84rem; letter-spacing: .06em; text-transform: uppercase; }
+  .controls { display: flex; align-items: end; gap: 1rem; flex-wrap: wrap; margin: 1.4rem 0; }
+  label { display: grid; gap: .35rem; font-weight: 650; min-width: 0; }
+  select, button { background: white; color: inherit; border: 1px solid #66828f; padding: .6rem; border-radius: .3rem;
+    font: inherit; font-weight: 400; min-height: 44px; max-width: 100%; min-width: 0; }
+  .step { display: flex; gap: .5rem; }
+  .step button { cursor: pointer; padding: .6rem .8rem; color: white; background: #19635d; font-weight: 600; }
+  .step button:disabled { color: #405562; background: #e2e9ec; cursor: default; }
+  a { color: #005f65; text-underline-offset: .2em; }
+  #point { padding: 1rem; background: #e0efeb; border-left: .25rem solid #19635d; font-variant-numeric: tabular-nums; }
+  #point strong { display: block; }
+  #point span { display: inline-block; margin: .25rem 1.5rem .25rem 0; }
+  #chart { min-width: 0; }
+  footer { border-top: 1px solid #b3c6cc; margin-top: 1.5rem; font-size: .93rem; }
+  :focus-visible { outline: 3px solid #175a90; outline-offset: 3px; }
+  @media (max-width: 580px) {
+    .controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+    #point span { display: block; margin-right: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <strong>Molecular solubility benchmark</strong>
+  <h1>Read a held-out prediction error</h1>
+  <p>Each point is one test record. Positive errors mean the model predicted higher solubility than observed.
+  All values use log₁₀ mol/L. The two test sets share only part of their membership.</p>
+</header>
+<div class="controls">
+  <label>Partition<select id="split">__SPLITS__</select></label>
+  <label>Model<select id="model">__MODELS__</select></label>
+  <label>Source data row<select id="source"></select></label>
+  <div class="step" role="group" aria-label="Step through the selected test set">
+    <button type="button" id="previous">Previous row</button>
+    <button type="button" id="next">Next row</button>
+  </div>
+</div>
+<div id="point" role="status" aria-atomic="true"></div>
+<p>Choose a row above or select a point in the chart. Rows start at 1 after the CSV header. The axes stay fixed across all six views.</p>
+<section id="chart" aria-label="Observed solubility and signed prediction error">__PLOT__</section>
+<footer>
+  <p>These are saved errors. The outcomes have already been inspected and cannot serve as new blind validation data.
+  The companion <code>residuals.csv</code> contains the full precision values.</p>
+  <p>Measurements adapted from <a href="https://doi.org/10.1021/ci034243x.s001">Delaney (2004)</a>.
+  See the <a href="https://github.com/TheThunda01/molecular-solubility-benchmark/blob/main/data/LICENSE.md">data attribution and CC BY-NC 4.0 terms</a>.</p>
+</footer>
+</main>
+<script>
+const plot = document.getElementById('frozen-residual-inspection');
+const split = document.getElementById('split');
+const model = document.getElementById('model');
+const source = document.getElementById('source');
+const point = document.getElementById('point');
+const previous = document.getElementById('previous');
+const next = document.getElementById('next');
+let active = 0;
+
+function showPoint() {
+  const index = Number(source.value);
+  const series = plot.data[active];
+  previous.disabled = index === 0;
+  next.disabled = index === series.x.length - 1;
+  const [row, predicted] = series.customdata[index];
+  const title = document.createElement('strong');
+  title.textContent = 'Row ' + row + ' · ' + series.x.length + ' test records in this view';
+  point.replaceChildren(title);
+  for (const [label, number] of [['Observed', series.x[index]], ['Predicted', predicted], ['Error', series.y[index]]]) {
+    const detail = document.createElement('span');
+    detail.textContent = label + ' ' + number.toFixed(4);
+    point.append(detail);
+  }
+  Plotly.relayout(plot, {
+    annotations: [{x: series.x[index], y: series.y[index], text: 'Row ' + row,
+      xanchor: 'auto', bgcolor: '#ffffff', bordercolor: '#1c595e', arrowcolor: '#1c595e',
+      ax: series.x[index] > -3 ? -38 : 38, ay: series.y[index] > 0 ? 32 : -32}]
+  });
+}
+
+function showSeries() {
+  const row = source.selectedOptions[0]?.textContent;
+  active = model.selectedIndex * split.options.length + split.selectedIndex;
+  const series = plot.data[active];
+  source.replaceChildren(...series.customdata.map(([id], i) => new Option(String(id), i)));
+  const match = Array.from(source.options).find(option => option.textContent === row);
+  source.value = match ? match.value : '0';
+  Plotly.restyle(plot, 'visible', plot.data.map((_, i) => i === active));
+  showPoint();
+}
+split.addEventListener('change', showSeries);
+model.addEventListener('change', showSeries);
+source.addEventListener('change', showPoint);
+previous.addEventListener('click', () => { source.selectedIndex -= 1; showPoint(); });
+next.addEventListener('click', () => { source.selectedIndex += 1; showPoint(); });
+plot.on('plotly_click', event => {
+  const chosen = event.points[0];
+  if (chosen.curveNumber !== active) return;
+  source.value = String(chosen.pointNumber);
+  showPoint();
+});
+showSeries();
+</script>
+</body>
+</html>
