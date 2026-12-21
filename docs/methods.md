@@ -19,6 +19,12 @@ The analysis constructs each outer split from structure information alone, witho
 
 Both happen to contain 902 training and 226 test rows. The scaffold training side contains common large scaffold groups, while the test side is enriched for smaller groups. This is one particular extrapolation challenge, not a random sampling of future chemistry. It also changes the response distribution. A score difference cannot therefore be attributed solely to scaffold overlap.
 
+### Sensitivity analysis for acyclic records
+
+The primary scaffold rule places all records with an empty Murcko scaffold in training. An additional retrospective analysis sets that entire group aside. All 317 acyclic records form the test set. The remaining 811 records span 268 training scaffolds. The same descriptor set, model families and hyperparameter grids are used, and the inner folds keep training scaffolds together. The report records both sets of row fingerprints and checks that canonical identities never cross the split. The empty scaffold is a grouping convention that can cover diverse compounds. [Acyclic holdout scores](../examples/acyclic-holdout/scores.json) · [Error chart](../examples/acyclic-holdout/errors.png)
+
+The two fitted models use the same five [grouped folds](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GroupKFold.html) within the 811 training rows. A new run saves the five validation row fingerprints under `validation_indices_sha256`. The first example predates this field. Its `--check-reference` comparison requires identical input and outer row fingerprints, counts, group overlap and selected settings, then compares three metrics per model using relative tolerance `1e-9` and absolute tolerance `1e-10`. A difference stops the check and preserves the new results for inspection. Compare the five fingerprints separately between new runs.
+
 ## Training-only model selection
 
 The [outer split manifest](../results/split_manifest.json) identifies the records held back for testing. Model selection partitions the remaining records again. The [split audit](../audit/assignments.csv) identifies which training records formed each validation set. A match on the outer rows alone cannot establish that those inner sets agree.

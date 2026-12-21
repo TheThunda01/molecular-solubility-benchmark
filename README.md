@@ -87,6 +87,16 @@ See the [generated analysis](results/report.md), [structural similarity](results
 
 The [offline error viewer](docs/prediction-inspection.md) lets you move between source rows with a keyboard or pick a point on a chart. Each view uses the same axes.
 
+### How well do models trained on ring structures predict acyclic solubility?
+
+The original scaffold split placed all 317 acyclic records in training because they share the empty Murcko scaffold. A separate sensitivity analysis holds out that entire group and trains on the 811 remaining records. Model settings are selected by cross-validation within the 268 training scaffolds. The two partitions share zero canonical identities.
+
+![RMSE on 317 acyclic records, training mean 2.413, ridge 0.997 and random forest 0.820](examples/acyclic-holdout/errors.png)
+
+The forest’s RMSE was **0.820 log₁₀ mol/L** on this specific group. The original scaffold test covers different records. Each score therefore answers a different transfer question. The acyclic group pools chemically diverse compounds under one structural convention.
+
+Run `python -m solubility_benchmark.acyclic_holdout --output reproduced-results/acyclic --check-reference` in a fresh output directory to recreate the chart and [scores, split fingerprints and selected settings](examples/acyclic-holdout/scores.json). The check compares both partitions, the selected settings and all nine scores. New runs also record the five validation groups by their row fingerprints. [The original example](docs/methods.md#sensitivity-analysis-for-acyclic-records) did not record those fingerprints, so this comparison cannot establish that the inner folds match. This analysis followed inspection of the original benchmark.
+
 ## Practical use and limitations
 
 Use the benchmark to check reproducibility or examine how partition choices affect a modeling claim. Model selection uses grouped cross-validation (CV), keeping specified related records together within training data. The audit exposes those assignments without using held-out targets to choose partitions.
