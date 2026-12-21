@@ -24,7 +24,7 @@ The [audit report](audit/report.md) and [practical-use guide](docs/practical-use
 
 ## Quick start
 
-Python 3.12 was used for the recorded run. From this folder:
+Use Python 3.12. For an exact refit on Apple Silicon, follow the [tested source build](docs/verification.md#apple-silicon-installation) first. The standard macOS package gave different forest predictions on the tested machine. For a standard installation, start here.
 
 ```sh
 python -m venv .venv
@@ -50,15 +50,16 @@ The optional `python scripts/rebuild_dataset.py` downloads and verifies the pinn
 
 Run `python -m solubility_benchmark.predictions verify examples/heldout-predictions` to check the 1,356 saved predictions against all six archived metric rows. This calculation requires no model fitting.
 
-Choose a fresh fit based on the question. All three commands use temporary output and the same numerical tolerances.
+The full check runs two searches in temporary directories, each at the original tolerances (`rtol=1e-9`, `atol=1e-10`).
 
 | Question | Command |
 | --- | --- |
-| Do the settings and test scores match with regenerated folds, and does the full recorded search pass? | `python scripts/check_reproduction.py` |
-| Does this installation also regenerate every validation set exactly? | `python scripts/check_reproduction.py --require-regenerated-folds` |
-| Can it reproduce the original search with the validation rows held fixed? | `python scripts/check_reproduction.py --recorded-folds` |
+| Can the code independently generate all ten validation sets, reproduce the scores and pass a second search on the archived sets? | `python scripts/check_reproduction.py` |
+| Can it reproduce the search using only the archived validation sets? | `python scripts/check_reproduction.py --recorded-folds` |
 
-The [original score checks](https://github.com/TheThunda01/molecular-solubility-benchmark/actions/runs/48929847281) passed on Linux and Windows. One [Windows rerun](https://github.com/TheThunda01/molecular-solubility-benchmark/actions/runs/48938119086/job/150516280322) still assigned different validation rows. The default check reports this separately. Use the strict command above to require an exact match on regenerated folds. On Apple Silicon, the default install differed on three of six test results. With the [tested compiler setting](https://github.com/TheThunda01/TheThunda01/blob/main/MAINTENANCE.md#reproducing-the-archived-model-results) and the recorded folds, all 16 training candidates and all six test rows matched. The [verification record](docs/verification.md#platform-comparison) separates the two effects. The scores below come from the [archive](results/metrics.csv).
+Both searches compare all 16 training candidates, the selected settings and six final score rows. A changed validation set fails the check even if all scores agree. The full check also accepts the older `--require-regenerated-folds` spelling.
+
+The [portable ordering rule](docs/verification.md#reconstructing-the-original-folds) rebuilt all 2,256 assignment rows without reading the archived folds. On Apple Silicon, both searches matched the [original results](results/metrics.csv) when scikit-learn was built with floating-point contraction disabled.
 
 ## Example results
 

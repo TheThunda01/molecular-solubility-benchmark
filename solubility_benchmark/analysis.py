@@ -102,7 +102,7 @@ def study(path,output,*,use_recorded_folds=False):
     else:
         folds = {method: training_folds(keys) for method, keys in groups.items()}
     validation = {
-        'source': 'audit/assignments.csv' if use_recorded_folds else 'GroupKFold',
+        'source': 'audit/assignments.csv' if use_recorded_folds else 'portable_group_order_v1',
         'validation_indices_sha256': {
             method: validation_hashes(train, folds[method]) for method, (train, _) in splits.items()
         },

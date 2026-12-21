@@ -2,7 +2,9 @@
 from collections import defaultdict
 import hashlib
 import numpy as np
-from sklearn.model_selection import GroupShuffleSplit,GroupKFold
+from sklearn.model_selection import GroupShuffleSplit
+
+from .group_order import group_order
 
 SEED=2026
 
@@ -35,6 +37,20 @@ def make_split(dataset,method,test_fraction=0.2,seed=SEED):
 
 
 def training_folds(groups):
-    count=len(set(groups))
-    if count<2:raise ValueError('at least two training groups required')
-    return list(GroupKFold(n_splits=min(5,count)).split(np.zeros(len(groups)),groups=groups))
+    """Greedy GroupKFold allocation with a portable order for equal sizes."""
+    labels, inverse, counts = np.unique(groups, return_inverse=True, return_counts=True)
+    if len(labels) < 2:
+        raise ValueError("at least two training groups required")
+    if inverse.ndim != 1:
+        raise ValueError("expected a one-dimensional sequence of group labels")
+    loads = np.zeros(min(5, len(labels)), dtype=int)
+    assignment = np.empty(len(labels), dtype=int)
+    for index in group_order(counts):
+        fold = loads.argmin()
+        loads[fold] += counts[index]
+        assignment[index] = fold
+    membership = assignment[inverse]
+    return [
+        (np.flatnonzero(membership != fold), np.flatnonzero(membership == fold))
+        for fold in range(len(loads))
+    ]

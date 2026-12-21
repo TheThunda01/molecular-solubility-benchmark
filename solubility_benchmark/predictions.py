@@ -295,7 +295,7 @@ def export_bundle(output, root=ROOT):
                    "prediction_rows": len(rows), "source_sha256": context["source_sha256"],
                    "selected_hyperparameters": selected, "versions": versions, "python_version": platform.python_version(),
                    "implementation_sha256": {name: sha256((ROOT / "solubility_benchmark" / name).read_bytes())
-                                             for name in ("predictions.py", "analysis.py", "data.py", "splitting.py", "audit.py")},
+                                             for name in ("predictions.py", "analysis.py", "data.py", "splitting.py", "group_order.py", "audit.py")},
                    "files": {name: {"sha256": sha256((staged / name).read_bytes()), "bytes": (staged / name).stat().st_size}
                              for name in DERIVED_FILES}}
         write_json(staged / "receipt.json", receipt)

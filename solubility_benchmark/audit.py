@@ -135,7 +135,7 @@ def audit_dataset(data_path, output_dir, reference_path=ROOT / "results/split_ma
         "seed": SEED, "feature_names": list(FEATURE_NAMES), "reference": reference_info,
         "versions": {name: importlib.metadata.version(name) for name in ("rdkit", "numpy", "scikit-learn")},
         "python_version": platform.python_version(),
-        "implementation_sha256": {name: hashlib.sha256((ROOT / "solubility_benchmark" / name).read_bytes()).hexdigest() for name in ("audit.py", "data.py", "splitting.py")},
+        "implementation_sha256": {name: hashlib.sha256((ROOT / "solubility_benchmark" / name).read_bytes()).hexdigest() for name in ("audit.py", "data.py", "splitting.py", "group_order.py")},
         "assignment_rows": len(assignments),
         "exported_target_values": False, "exported_raw_smiles": False,
         "index_convention": "source_row_index is zero-based; source_data_row is one-based among data records, excluding the header (not a physical line number); inner_validation_fold is zero-based and blank for outer test rows",

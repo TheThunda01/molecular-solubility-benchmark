@@ -1,4 +1,4 @@
-"""Check regenerated scores and replay the full archived training search."""
+"""Check both independent fold generation and the archived training search."""
 import argparse
 import csv
 import json
@@ -55,7 +55,7 @@ def compare_training_cv(actual_file, expected_file):
 
 
 def check_run(recorded):
-    """Check final scores in either run and the entire search on recorded folds."""
+    """Check exact membership, the full training search and final scores."""
     expected = json.loads((ROOT / "results/analysis.json").read_text(encoding="utf-8"))
     expected_split = json.loads((ROOT / "results/split_manifest.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory() as temporary:
@@ -75,9 +75,8 @@ def check_run(recorded):
             changed = sum(a != b for a, b in zip(observed, saved, strict=True))
             if changed:
                 fold_changes.append(f"{method}: {changed}/{len(saved)} validation folds differ from the audit")
-        if recorded:
-            differences.extend(compare_training_cv(Path(temporary) / "training_cv.csv",
-                                                   ROOT / "results/training_cv.csv"))
+        differences.extend(compare_training_cv(Path(temporary) / "training_cv.csv",
+                                               ROOT / "results/training_cv.csv"))
         return differences, fold_changes
 
 
@@ -87,7 +86,7 @@ def main(argv=None):
     mode.add_argument("--recorded-folds", action="store_true",
                       help="Run only the recorded design, checking all 16 training candidates")
     mode.add_argument("--require-regenerated-folds", action="store_true",
-                      help="Also require independent fold generation to reproduce exact membership")
+                      help="Require exact fold regeneration and replay (the default)")
     args = parser.parse_args(argv)
 
     failures = []
@@ -97,15 +96,14 @@ def main(argv=None):
         if fold_changes:
             for change in fold_changes:
                 print(f"{label} fold mismatch: {change}", file=sys.stderr)
-            if recorded or args.require_regenerated_folds:
-                failures.extend(f"{label}: {change}" for change in fold_changes)
+            failures.extend(f"{label}: {change}" for change in fold_changes)
         else:
             print(f"{label} validation folds match the audit.")
         if differences:
             failures.extend(f"{label}: {item}" for item in differences)
         else:
             print(f"{label} run: six metric rows, selected parameters and outer splits matched.")
-            if recorded and not fold_changes:
+            if not fold_changes:
                 print("All 16 training candidates matched the archived selections, means and standard deviations.")
     if failures:
         raise SystemExit("Reproduction failed (rtol=1e-9, atol=1e-10)\n" + "\n".join(failures))
