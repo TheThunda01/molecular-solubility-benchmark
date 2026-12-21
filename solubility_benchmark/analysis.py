@@ -20,6 +20,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .data import FEATURE_NAMES,load_dataset
+from .fold_replay import recorded_folds, validation_hashes
 from .splitting import SEED,digest_indices,make_split,training_folds
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -57,9 +58,10 @@ def model_specs():
                          {'model__min_samples_leaf':[1,3],'model__max_features':[0.7,1.0]})}
 
 
-def tune(X,y,groups,name):
+def tune(X,y,groups,name,*,folds=None):
     estimator,params=model_specs()[name]
-    folds=training_folds(groups)
+    if folds is None:
+        folds=training_folds(groups)
     search=GridSearchCV(estimator,params,cv=folds,scoring='neg_root_mean_squared_error',refit=True,n_jobs=1,error_score='raise').fit(X,y)
     rows=[{'model':name,'parameters':json.dumps(p,sort_keys=True),'mean_inner_rmse':float(-mean),'std_inner_rmse':float(std)} for p,mean,std in zip(search.cv_results_['params'],search.cv_results_['mean_test_score'],search.cv_results_['std_test_score'])]
     return search.best_estimator_,search.best_params_,rows
@@ -71,23 +73,43 @@ def save_csv(path,rows):
         w=csv.DictWriter(stream,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
 
 
-def study(path,output):
+def study(path,output,*,use_recorded_folds=False):
     trusted=ROOT/'data/delaney_subset.csv'
-    if Path(path).resolve()==trusted.resolve():
+    input_sha256=hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    if use_recorded_folds or Path(path).resolve()==trusted.resolve():
         manifest_data=json.loads((ROOT/'data/manifest.json').read_text())
-        if hashlib.sha256(Path(path).read_bytes()).hexdigest()!=manifest_data['subset_sha256']:
+        if input_sha256!=manifest_data['subset_sha256']:
             raise ValueError('Pinned input SHA-256 mismatch; do not silently change the benchmark')
     dataset=load_dataset(path)
-    output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    if hashlib.sha256(Path(path).read_bytes()).hexdigest()!=input_sha256:
+        raise ValueError('Input changed while the study was being prepared')
+    output=Path(output)
     splits={method:make_split(dataset,method) for method in ['random','scaffold']}
-    manifest={'seed':SEED,'input_sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest(),'rows':len(dataset.y),
+    manifest={'seed':SEED,'input_sha256':input_sha256,'rows':len(dataset.y),
               'features':list(FEATURE_NAMES),'source_predictor_used':False,'split_label_usage':'none',
               'duplicate_structure_extra_rows':len(dataset.y)-len(set(dataset.canonical)),
               'unique_scaffolds':len(set(dataset.scaffolds)),'acyclic_rows':dataset.scaffolds.count('<ACYCLIC>'),
               'splits':{method:{'train_rows':len(train),'test_rows':len(test),'train_indices_sha256':digest_indices(train),'test_indices_sha256':digest_indices(test),
               'train_groups':len(set((dataset.canonical if method=='random' else dataset.scaffolds)[i] for i in train)),
               'test_scaffold_overlap_fraction':sum(dataset.scaffolds[i] in {dataset.scaffolds[j] for j in train} for i in test)/len(test)} for method,(train,test) in splits.items()}}
+    # Choose all inner validation sets before fitting either model.
+    groups = {
+        method: [(dataset.canonical if method == 'random' else dataset.scaffolds)[i] for i in train]
+        for method, (train, _) in splits.items()
+    }
+    if use_recorded_folds:
+        folds = recorded_folds(dataset, splits, input_sha256)
+    else:
+        folds = {method: training_folds(keys) for method, keys in groups.items()}
+    validation = {
+        'source': 'audit/assignments.csv' if use_recorded_folds else 'GroupKFold',
+        'validation_indices_sha256': {
+            method: validation_hashes(train, folds[method]) for method, (train, _) in splits.items()
+        },
+    }
     # Freeze split identities before any fit or test score computation.
+    output.mkdir(parents=True, exist_ok=True)
+    (output/'inner_folds.json').write_text(json.dumps(validation,indent=2)+'\n')
     (output/'split_manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     metrics=[];cv_rows=[];distance_rows=[];similarity_rows=[];predictions={};distance_parameters={};selected_parameters={}
     fingerprint=rdFingerprintGenerator.GetMorganGenerator(radius=2,fpSize=2048)
@@ -95,7 +117,6 @@ def study(path,output):
     for method,(train,test) in splits.items():
         X_train,y_train=dataset.X[train],dataset.y[train]
         X_test,y_test=dataset.X[test],dataset.y[test]
-        groups=[(dataset.canonical if method=='random' else dataset.scaffolds)[i] for i in train]
         distances,bins,params=distance_diagnostics(X_train,X_test);distance_parameters[method]=params
         nearest=[max(DataStructs.BulkTanimotoSimilarity(fps[i],[fps[j] for j in train])) for i in test]
         similarity_rows.append({'split':method,'test_rows':len(test),'mean_nearest_training_tanimoto':float(np.mean(nearest)),
@@ -104,7 +125,7 @@ def study(path,output):
         selected_parameters[method]={}
         models={'training_mean':DummyRegressor(strategy='mean').fit(X_train,y_train)}
         for name in model_specs():
-            fit,parameters,candidates=tune(X_train,y_train,groups,name)
+            fit,parameters,candidates=tune(X_train,y_train,groups[method],name,folds=folds[method])
             models[name]=fit;selected_parameters[method][name]=parameters
             for row in candidates:
                 row['split']=method;row['selected']=json.loads(row['parameters'])==parameters;cv_rows.append(row)
@@ -122,6 +143,7 @@ def study(path,output):
     save_csv(output/'metrics.csv',metrics);save_csv(output/'training_cv.csv',cv_rows);save_csv(output/'distance_error_bins.csv',distance_rows);save_csv(output/'structural_similarity.csv',similarity_rows)
     payload={'status':'educational retrospective solubility benchmark; no external or prospective validation',
              'versions':{p:importlib.metadata.version(p) for p in ['numpy','scikit-learn','scipy','matplotlib','rdkit']},
+             'inner_validation':validation,
              'metrics':metrics,'selected_hyperparameters':selected_parameters,'training_distance_parameters':distance_parameters,'structural_similarity':similarity_rows,
              'preprocessing':'Descriptors recomputed from each provided SMILES; no salt/tautomer normalization; duplicate identities stay together',
              'uncertainty':'Single fixed partition per strategy; no confidence or transportability guarantee. Comparisons change both composition and structural overlap.'}
@@ -170,12 +192,14 @@ def draw(predictions,metrics,distance_rows,output):
     fig.savefig(output/'distance_error_bins.png',dpi=150);plt.close(fig)
 
 
-def main():
+def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data',type=Path,default=ROOT/'data/delaney_subset.csv')
-    parser.add_argument('--output',type=Path,default=ROOT/'results')
-    args=parser.parse_args()
-    result=study(args.data,args.output)
+    parser.add_argument('--output',type=Path,default=ROOT/'reproduced-results/analysis')
+    parser.add_argument('--recorded-folds', action='store_true',
+                        help='Use the audited inner validation rows for the pinned input')
+    args=parser.parse_args(argv)
+    result=study(args.data,args.output,use_recorded_folds=args.recorded_folds)
     print(json.dumps(result['metrics'],indent=2))
 
 if __name__=='__main__':main()

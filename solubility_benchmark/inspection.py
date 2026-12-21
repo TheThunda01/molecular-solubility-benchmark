@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+from html import escape
 import json
 from pathlib import Path
 import tempfile
@@ -70,6 +71,29 @@ def figures(rows):
     return interactive, static
 
 
+def offline_page(figure):
+    """Use native controls for the HTML page and keep the notebook menu intact."""
+    import plotly.graph_objects as go
+
+    layout = go.Figure(figure)
+    layout.layout.updatemenus = ()
+    layout.layout.annotations = ()
+    layout.layout.title = None
+    layout.update_layout(width=None, autosize=True, height=465, dragmode=False,
+                         margin={"l": 56, "r": 16, "t": 28, "b": 66})
+    fragment = layout.to_html(include_plotlyjs=True, full_html=False,
+        div_id="frozen-residual-inspection",
+        config={"displaylogo": False, "responsive": True, "displayModeBar": False})
+
+    def options(keys):
+        return "".join(f'<option value="{key}">{escape(LABELS[key])}</option>' for key in keys)
+
+    markup = Path(__file__).with_name("inspection.html.in").read_text(encoding="utf-8")
+    return (markup.replace("__SPLITS__", options(SPLITS))
+            .replace("__MODELS__", options(MODELS))
+            .replace("__PLOT__", fragment))
+
+
 def build(bundle, output, static=False, root=ROOT):
     bundle, output, root = Path(bundle), Path(output).absolute(), Path(root).resolve()
     if output.exists() or any(p.is_symlink() for p in (output, *output.parents)):
@@ -83,8 +107,7 @@ def build(bundle, output, static=False, root=ROOT):
     with tempfile.TemporaryDirectory(prefix=".prediction_inspection_", dir=output.parent) as temporary:
         stage = Path(temporary) / "inspection"
         stage.mkdir()
-        interactive.write_html(stage / "residuals.html", include_plotlyjs=True, full_html=True,
-            div_id="frozen-residual-inspection", config={"displaylogo": False})
+        (stage / "residuals.html").write_text(offline_page(interactive), encoding="utf-8", newline="\n")
         with (stage / "residuals.csv").open("w", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
             writer.writeheader(); writer.writerows(rows)

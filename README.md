@@ -1,10 +1,14 @@
 # Molecular solubility benchmark
 
-How well can a model predict how much of a compound dissolves in water when its training set contains different chemical structures? This project compares three models on 1,128 measured solubility records from the Delaney dataset.
+**How much does a solubility model’s score change when related structures stay together?** The random forest’s root mean squared error (RMSE) rose from **0.694 to 0.934** in log₁₀ molar-solubility units when the grouping rule changed. The two test sets share only **47 of 226 records** each, so the grouping rule and the test records change together.
+
+[Compare all three models](#example-results) · [Inspect the split audit](audit/report.md) · [Run the benchmark](#quick-start)
 
 ## Why this project
 
-Two molecules can have different identities and still share a scaffold, the framework formed by their rings and the links between them. In this dataset, the random forest’s error rose from 0.694 to 0.934 log10 mol/L when the split kept whole scaffolds together. Both the chemistry and the membership of the test set changed. The recorded splits let you trace which measurements contributed to each score. [Project context](docs/project-context.md) · [Chemistry and concepts](docs/biology-and-concepts.md) · [Portfolio guide](https://github.com/TheThunda01/TheThunda01/blob/main/PROJECT_GUIDE.md)
+A prediction score depends on which compounds train and test the model. This project uses [1,128 records from DeepChem’s processed Delaney table](docs/data-provenance.md) to compare a mean baseline, ridge regression, and a random forest. It contrasts an identity-grouped random split with a scaffold-grouped split, then examines held-out errors by distance from training descriptors.
+
+The [data notes](docs/data-provenance.md) distinguish the 1,128 records used here from the 1,144 rows in the [supporting table](https://doi.org/10.1021/ci034243x.s001) for [Delaney’s paper](https://doi.org/10.1021/ci034243x). The [chemistry guide](docs/biology-and-concepts.md) explains which structural features the comparison uses.
 
 ## What it does
 
@@ -12,7 +16,7 @@ Two molecules can have different identities and still share a scaffold, the fram
 - Keeps repeated canonical structures together in both outer partitions and training-only cross-validation.
 - Reports root mean squared error (RMSE), mean absolute error (MAE), the coefficient of determination (R²), structural similarity, and distance-binned errors with group counts.
 - Records data provenance, source hashes, software versions, and fixed split fingerprints.
-- Audits row-level outer roles and inner validation folds against the recorded reference, offline, without fitting a model or exporting target values.
+- Checks outer train/test membership against the split manifest and exports inner validation rows without fitting a model. The recorded folds can be replayed during a new search.
 - Exports **frozen held-out predictions** and verifies their row identities, observed values, and six reconstructed metric rows independently of model fitting.
 - Provides an optional Plotly inspector that traces frozen prediction errors to source rows, with a split/model selector and common-axis static panels.
 
@@ -36,11 +40,25 @@ python -m solubility_benchmark.audit --output reproduced-results/audit
 python -m solubility_benchmark.predictions verify examples/heldout-predictions
 ```
 
-The attributed two-column data subset is included, so these commands work offline after installation. The analysis and audit write separate directories under `reproduced-results/`, preserving the recorded `results/` and `audit/`. The audit compares assignments with the original `results/split_manifest.json`; it does not compare model scores.
+The two-column subset is included, so these commands work offline after installation. The analysis and audit now default to separate directories under `reproduced-results/`. The [split manifest](results/split_manifest.json) identifies the outer training and test rows. The [recorded assignments](audit/assignments.csv) also identify the inner folds used for model selection.
 
 To create a fresh prediction bundle, run `python -m solubility_benchmark.predictions export --output predictions-001`, then verify it with `python -m solubility_benchmark.predictions verify predictions-001`. The destination must not exist. Export refits the recorded configurations on their training partitions; verification does not fit anything. Neither command replaces the recorded results.
 
-The optional `python scripts/rebuild_dataset.py` downloads and verifies the original pinned sources before recreating the subset. For a full numerical reproduction check that leaves the recorded results in place, run `python scripts/check_reproduction.py`.
+The optional `python scripts/rebuild_dataset.py` downloads and verifies the pinned sources before recreating the subset.
+
+### Check the archive separately from a fresh fit
+
+Run `python -m solubility_benchmark.predictions verify examples/heldout-predictions` to check the 1,356 saved predictions against all six archived metric rows. This calculation requires no model fitting.
+
+Choose a fresh fit based on the question. All three commands use temporary output and the same numerical tolerances.
+
+| Question | Command |
+| --- | --- |
+| Do the settings and test scores match with regenerated folds, and does the full recorded search pass? | `python scripts/check_reproduction.py` |
+| Does this installation also regenerate every validation set exactly? | `python scripts/check_reproduction.py --require-regenerated-folds` |
+| Can it reproduce the original search with the validation rows held fixed? | `python scripts/check_reproduction.py --recorded-folds` |
+
+The [original score checks](https://github.com/TheThunda01/molecular-solubility-benchmark/actions/runs/48929847281) passed on Linux and Windows. One [Windows rerun](https://github.com/TheThunda01/molecular-solubility-benchmark/actions/runs/48938119086/job/150516280322) still assigned different validation rows. The default check reports this separately. Use the strict command above to require an exact match on regenerated folds. On Apple Silicon, the default install differed on three of six test results. With the [tested compiler setting](https://github.com/TheThunda01/TheThunda01/blob/main/MAINTENANCE.md#reproducing-the-archived-model-results) and the recorded folds, all 16 training candidates and all six test rows matched. The [verification record](docs/verification.md#platform-comparison) separates the two effects. The scores below come from the [archive](results/metrics.csv).
 
 ## Example results
 
@@ -51,11 +69,11 @@ All three models had higher RMSE under the scaffold-grouped partition. Lower RMS
 | Identity-grouped random | 2.088 | 0.911 | 0.694 |
 | Scaffold-grouped | 2.266 | 1.250 | 0.934 |
 
-Errors are in **log10 molar-solubility units**. Both partitions contain 902 training and 226 test records. Their test sets differ, so the gap combines structural separation and test-set composition; it is not a controlled causal estimate of scaffold overlap.
+Errors are in **log₁₀ molar-solubility units**. Both partitions contain 902 training and 226 test records. The two test sets overlap only partly, so the comparison cannot isolate the effect of scaffold overlap.
 
-![Model error comparison](results/model_errors.png)
+![All three models have higher error on the scaffold split. Each test set has 226 records and only 47 appear in both.](docs/figures/test-set-errors.svg)
 
-The mean-only baseline also has higher error on the scaffold test set (2.266 versus 2.088). It uses no structure descriptors, which helps illustrate how the change in test records affects this comparison. [Metric rows](results/metrics.csv) · [Split assignments](audit/report.md)
+**Figure 1. Errors under the two fixed partition rules.** The [figure builder](scripts/build_error_figure.py) reads the [saved scores](results/metrics.csv) and counts shared source rows in the [split assignments](audit/assignments.csv). Run `python scripts/build_error_figure.py` to redraw it without refitting the models. The [original chart](results/model_errors.png) remains in the archived analysis.
 
 The audit exports **2,256 assignment rows**, one per source record under each strategy. Canonical-identity overlap across train/test is zero under both rules. Scaffold overlap is zero under the scaffold rule; the random rule reports its overlap. These checks describe the supplied group definitions, not every possible chemical relationship.
 
@@ -63,9 +81,11 @@ The [prediction example](examples/heldout-predictions/README.md) contains **1,35
 
 ![Frozen residuals for the three models under both split rules on common axes](docs/figures/frozen-residuals.png)
 
-A residual above zero means the model predicts greater solubility than measured. For example, the random split’s mean-only model predicts −3.069 for source data row 19, whose measured value is −3.640. Its residual is approximately +0.571 log10 mol/L. Each panel contains 226 test records, with 405 distinct records across the two splits. [Frozen prediction rows](examples/heldout-predictions/predictions.csv) · [Interactive inspection guide](docs/prediction-inspection.md) · [Vector figure](docs/figures/frozen-residuals.svg)
+**Figure 2. Inspect the sign and spread of individual errors.** Residuals are predicted minus observed log₁₀ molar solubility. Every panel has 226 test records, and the combined display contains 405 distinct source records; records repeat across models and partly across splits. The [Plotly inspection guide](docs/prediction-inspection.md) explains the interactive source-row view and reproduces the [vector figure](docs/figures/frozen-residuals.svg) from the verified frozen predictions without fitting models. This diagnostic does not provide a new blind evaluation or confidence interval.
 
 See the [generated analysis](results/report.md), [structural similarity](results/structural_similarity.csv), and [distance/error summaries](results/distance_error_bins.csv). Different scaffold keys can still represent similar chemistry; distance bins are diagnostics, not calibrated reliability limits.
+
+The [offline error viewer](docs/prediction-inspection.md) lets you move between source rows with a keyboard or pick a point on a chart. Each view uses the same axes.
 
 ### How well do models trained on ring structures predict acyclic solubility?
 
@@ -73,9 +93,9 @@ The original scaffold split placed all 317 acyclic records in training because t
 
 ![RMSE on 317 acyclic records, training mean 2.413, ridge 0.997 and random forest 0.820](examples/acyclic-holdout/errors.png)
 
-The forest's RMSE was **0.820 log10 mol/L** on this specific group. The original scaffold test covers different records. Each score therefore answers a different transfer question. The acyclic group pools chemically diverse compounds under one structural convention.
+The forest’s RMSE was **0.820 log₁₀ mol/L** on this specific group. The original scaffold test covers different records. Each score therefore answers a different transfer question. The acyclic group pools chemically diverse compounds under one structural convention.
 
-Run `python -m solubility_benchmark.acyclic_holdout --output reproduced-results/acyclic` to recreate the chart and [scores, split fingerprints and selected settings](examples/acyclic-holdout/scores.json). All selection uses the training partition. This sensitivity analysis was added after inspection of the original benchmark.
+Run `python -m solubility_benchmark.acyclic_holdout --output reproduced-results/acyclic --check-reference` in a fresh output directory to recreate the chart and [scores, split fingerprints and selected settings](examples/acyclic-holdout/scores.json). The check compares both partitions, the selected settings and all nine scores. New runs also record the five validation groups by their row fingerprints. [The original example](docs/methods.md#sensitivity-analysis-for-acyclic-records) did not record those fingerprints, so this comparison cannot establish that the inner folds match. This analysis followed inspection of the original benchmark.
 
 ## Practical use and limitations
 
