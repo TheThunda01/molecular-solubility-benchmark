@@ -1,0 +1,20 @@
+{
+  "input_sha256": "e8865f1c10fdd2f5fb46d16075fccbaba388b85f57bebef89261750b3cbb9a77",
+  "design_sha256": "1f5930dda7392e21d79240f214112c07cb0979bee3948b5b7bec3fcab4db6427",
+  "training_identities": 600,
+  "eligible_identities": 604,
+  "scaffolds": 71,
+  "draws": 20,
+  "seed": 2026,
+  "deduplication": "first row per canonical isomeric SMILES",
+  "models": [
+    "ridge",
+    "training_mean"
+  ],
+  "ridge_alpha": 1.0,
+  "metric": "MAE in log10(mol/L)",
+  "excluded_as_tests": {
+    "acyclic": 316,
+    "singleton_scaffold": 197
+  }
+}

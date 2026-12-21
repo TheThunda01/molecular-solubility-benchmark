@@ -37,6 +37,10 @@ Fold sizes can differ, especially for the acyclic scaffold group. Mean fold RMSE
 
 With `--recorded-folds`, the analysis reconstructs the validation sets from the pinned audit after checking row identities, group separation, outer assignments and fold hashes. It recomputes the search scores using training data. Each run records its fold source and the validation row fingerprints in `inner_folds.json`. The [earlier comparison](verification.md#platform-comparison) shows why assigning the right number of groups to each fold alone was insufficient.
 
+### Matched training sets
+
+The separate [scaffold exchange study](../studies/scaffold-exchange/) keeps each test identity fixed, uses 600 training identities per fit and compares two amounts of same-scaffold coverage over 20 draws. It reports mean absolute error with separate weighting by scaffold and structure. No score in that study replaces the original outer-split comparison.
+
 ## Metrics and distance diagnostics
 
 RMSE and mean absolute error (MAE) are in log10 molar-solubility units. The coefficient of determination (R²) compares against the test-set mean as its mathematical reference, can be negative, and is undefined for a constant target. The training-mean model is a separate practical baseline.

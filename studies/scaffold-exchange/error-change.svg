@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 474" width="760" height="474" role="img" aria-labelledby="title desc">
+<title id="title">The average error reduction depends on how structures are weighted</title>
+<desc id="desc">Ridge regression with all other same-scaffold structures included. The lines span 20 training draws and the dots show the mean change in absolute error. Negative values indicate lower error. Exact ranges appear in the table below.</desc>
+<rect width="760" height="474" fill="#f6f9fa"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#122f40">
+<text x="24" y="31" font-size="14" font-weight="700" text-anchor="start" fill="#09685d">SOLUBILITY    /    RIDGE REGRESSION</text>
+<text x="24" y="65" font-size="25" font-weight="700" text-anchor="start" fill="#122f40">Weighting changes the average reduction in error</text>
+<text x="24" y="94" font-size="16" font-weight="400" text-anchor="start" fill="#122f40">Change in mean absolute error, in log₁₀(mol/L). More negative means lower error.</text>
+<text x="264.0" y="137" font-size="15" font-weight="400" text-anchor="middle" fill="#405b66">−0.12</text>
+<line x1="264.0" x2="264.0" y1="148" y2="410" stroke="#c1d1d6" stroke-width="1"/>
+<text x="361.5" y="137" font-size="15" font-weight="400" text-anchor="middle" fill="#405b66">−0.09</text>
+<line x1="361.5" x2="361.5" y1="148" y2="410" stroke="#c1d1d6" stroke-width="1"/>
+<text x="459.0" y="137" font-size="15" font-weight="400" text-anchor="middle" fill="#405b66">−0.06</text>
+<line x1="459.0" x2="459.0" y1="148" y2="410" stroke="#c1d1d6" stroke-width="1"/>
+<text x="556.5" y="137" font-size="15" font-weight="400" text-anchor="middle" fill="#405b66">−0.03</text>
+<line x1="556.5" x2="556.5" y1="148" y2="410" stroke="#c1d1d6" stroke-width="1"/>
+<text x="654" y="137" font-size="15" font-weight="400" text-anchor="middle" fill="#405b66">0</text>
+<line x1="654" x2="654" y1="148" y2="410" stroke="#405b66" stroke-width="1"/>
+<text x="734" y="137" font-size="15" font-weight="700" text-anchor="end" fill="#405b66">Mean</text>
+<text x="24" y="175" font-size="17" font-weight="700" text-anchor="start" fill="#122f40">Equal scaffold weight</text>
+<text x="24" y="196" font-size="15" font-weight="400" text-anchor="start" fill="#405b66">71 scaffolds</text>
+<line x1="556.91" x2="578.57" y1="178" y2="178" stroke="#09685d" stroke-width="4"/>
+<line x1="556.91" x2="556.91" y1="169" y2="187" stroke="#09685d" stroke-width="2"/>
+<line x1="578.57" x2="578.57" y1="169" y2="187" stroke="#09685d" stroke-width="2"/>
+<circle cx="568.49" cy="178" r="7" fill="#09685d" stroke="#f6f9fa" stroke-width="2"/>
+<text x="734" y="184" font-size="17" font-weight="700" text-anchor="end" fill="#09685d">−0.026</text>
+<text x="24" y="242" font-size="17" font-weight="700" text-anchor="start" fill="#122f40">Omit largest scaffold</text>
+<text x="24" y="263" font-size="15" font-weight="400" text-anchor="start" fill="#405b66">70 scaffolds, equal weight</text>
+<line x1="562.17" x2="584.27" y1="245" y2="245" stroke="#09685d" stroke-width="4"/>
+<line x1="562.17" x2="562.17" y1="236" y2="254" stroke="#09685d" stroke-width="2"/>
+<line x1="584.27" x2="584.27" y1="236" y2="254" stroke="#09685d" stroke-width="2"/>
+<circle cx="573.06" cy="245" r="7" fill="#09685d" stroke="#f6f9fa" stroke-width="2"/>
+<text x="734" y="251" font-size="17" font-weight="700" text-anchor="end" fill="#09685d">−0.025</text>
+<text x="24" y="309" font-size="17" font-weight="700" text-anchor="start" fill="#122f40">Equal structure weight</text>
+<text x="24" y="330" font-size="15" font-weight="400" text-anchor="start" fill="#405b66">604 test structures</text>
+<line x1="307.32" x2="420.83" y1="312" y2="312" stroke="#255682" stroke-width="4"/>
+<line x1="307.32" x2="307.32" y1="303" y2="321" stroke="#255682" stroke-width="2"/>
+<line x1="420.83" x2="420.83" y1="303" y2="321" stroke="#255682" stroke-width="2"/>
+<circle cx="376.21" cy="312" r="7" fill="#255682" stroke="#f6f9fa" stroke-width="2"/>
+<text x="734" y="318" font-size="17" font-weight="700" text-anchor="end" fill="#255682">−0.085</text>
+<text x="24" y="376" font-size="17" font-weight="700" text-anchor="start" fill="#122f40">Omit largest scaffold</text>
+<text x="24" y="397" font-size="15" font-weight="400" text-anchor="start" fill="#405b66">351 structures, equal weight</text>
+<line x1="417.31" x2="509.73" y1="379" y2="379" stroke="#255682" stroke-width="4"/>
+<line x1="417.31" x2="417.31" y1="370" y2="388" stroke="#255682" stroke-width="2"/>
+<line x1="509.73" x2="509.73" y1="370" y2="388" stroke="#255682" stroke-width="2"/>
+<circle cx="468.57" cy="379" r="7" fill="#255682" stroke="#f6f9fa" stroke-width="2"/>
+<text x="734" y="385" font-size="17" font-weight="700" text-anchor="end" fill="#255682">−0.057</text>
+<line x1="24" x2="736" y1="423" y2="423" stroke="#c1d1d6" stroke-width="1"/>
+<text x="24" y="452" font-size="16" font-weight="400" text-anchor="start" fill="#122f40">Points show means. Lines span 20 training draws. Each fit used 600 structures.</text>
+</g>
+</svg>

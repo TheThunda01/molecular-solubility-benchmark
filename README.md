@@ -2,7 +2,7 @@
 
 **How much does a solubility model’s score change when related structures stay together?** The random forest’s root mean squared error (RMSE) rose from **0.694 to 0.934** in log₁₀ molar-solubility units when the grouping rule changed. The two test sets share only **47 of 226 records** each, so the grouping rule and the test records change together.
 
-[Compare all three models](#example-results) · [Inspect the split audit](audit/report.md) · [Run the benchmark](#quick-start)
+[Compare all three models](#example-results) · [Hold the test molecule fixed](studies/scaffold-exchange/) · [Inspect the split audit](audit/report.md) · [Run the benchmark](#quick-start)
 
 ## Why this project
 
@@ -87,6 +87,10 @@ The [prediction example](examples/heldout-predictions/README.md) contains **1,35
 See the [generated analysis](results/report.md), [structural similarity](results/structural_similarity.csv), and [distance/error summaries](results/distance_error_bins.csv). Different scaffold keys can still represent similar chemistry; distance bins are diagnostics, not calibrated reliability limits.
 
 The [offline error viewer](docs/prediction-inspection.md) lets you move between source rows with a keyboard or pick a point on a chart. Each view uses the same axes.
+
+### Does training on related structures help the same test molecule?
+
+The [matched scaffold study](studies/scaffold-exchange/) tests 604 distinct structures while keeping each training set at 600. For ridge regression, mean absolute error fell from 0.844 to 0.818 when all other members of the test scaffold were included, with equal weight per scaffold. Error fell for 51 of 71 groups. [Inspect the comparison and its controls](studies/scaffold-exchange/summary.csv).
 
 ### How well do models trained on ring structures predict acyclic solubility?
 
